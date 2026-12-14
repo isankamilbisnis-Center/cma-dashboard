@@ -96,10 +96,11 @@ async function muat() {
   ]);
   $("akun").innerHTML = ["instagram","threads","linkedin","tiktok"].map((p) => {
     const a = (akun ?? []).find((x) => x.platform === p);
+    if (p === "linkedin") return `<div class="kartu"><h3>LinkedIn Isan</h3><b>lewat Chrome</b><div class="kecil">diposting Claude setelah OK Founder</div></div>`;
     if (p === "tiktok") return `<div class="kartu"><h3>TikTok</h3><b>TikTok Studio</b><div class="kecil">dijadwalkan manual lewat Chrome</div></div>`;
     if (!a) return `<div class="kartu"><h3>${NAMA[p]}</h3><b class="peringatan">belum tersambung</b></div>`;
     const sisa = Math.floor((new Date(a.token_kedaluwarsa) - Date.now()) / 864e5);
-    return `<div class="kartu"><h3>${NAMA[p]}</h3><b>${esc(a.nama)}</b><div class="kecil ${sisa < 10 ? "peringatan" : ""}">token sisa ${sisa} hari</div></div>`;
+    return `<div class="kartu"><h3>${NAMA[p]}</h3><b>${esc(a.nama)}</b><div class="kecil ${a.token_kedaluwarsa && sisa < 10 ? "peringatan" : ""}">${a.token_kedaluwarsa ? `token sisa ${sisa} hari` : "token tanpa kedaluwarsa"}</div></div>`;
   }).join("") + (detak ?? []).filter((d) => d.nama === "publisher").map((d) =>
     `<div class="kartu"><h3>Penjadwal</h3><b>${Date.now() - new Date(d.waktu) < 15*6e4 ? "aktif" : '<span class="peringatan">berhenti</span>'}</b><div class="kecil">cek terakhir ${wib(d.waktu, { hour:"2-digit", minute:"2-digit", day:"numeric", month:"short" })}</div></div>`).join("");
 
