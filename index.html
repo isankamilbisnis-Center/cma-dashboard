@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard CMA</title>
+<style>
+  :root { --navy:#0f1f3d; --gold:#e8b931; --bg:#f5f6f8; --kartu:#fff; --abu:#6b7280; --garis:#e5e7eb; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:#111827; }
+  header { background:var(--navy); color:#fff; padding:14px 20px; display:flex; align-items:center; gap:12px; }
+  header h1 { font-size:18px; margin:0; } header span { color:var(--gold); }
+  main { max-width:1100px; margin:0 auto; padding:16px; }
+  .baris { display:flex; gap:12px; flex-wrap:wrap; margin-bottom:16px; }
+  .kartu { background:var(--kartu); border:1px solid var(--garis); border-radius:10px; padding:12px 14px; flex:1; min-width:200px; }
+  .kartu h3 { margin:0 0 4px; font-size:13px; color:var(--abu); font-weight:600; text-transform:uppercase; letter-spacing:.04em; }
+  .kartu b { font-size:16px; }
+  .peringatan { color:#b91c1c; }
+  table { width:100%; border-collapse:collapse; background:var(--kartu); border-radius:10px; overflow:hidden; font-size:14px; }
+  th, td { padding:8px 10px; border-bottom:1px solid var(--garis); text-align:left; vertical-align:top; }
+  th { background:#eef1f6; font-size:12px; text-transform:uppercase; color:var(--abu); }
+  tr.hari td { background:#fafbfc; font-weight:700; color:var(--navy); }
+  .lencana { display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; font-weight:600; }
+  .antre{background:#e0e7ff;color:#3730a3}.proses{background:#fef3c7;color:#92400e}.terbit{background:#dcfce7;color:#166534}
+  .gagal{background:#fee2e2;color:#991b1b}.batal{background:#f3f4f6;color:#6b7280}.menunggu_ok{background:#ffedd5;color:#9a3412}
+  .pf { font-weight:600; } .kecil { color:var(--abu); font-size:12px; }
+  #masuk { max-width:360px; margin:60px auto; } input, button { font:inherit; padding:10px; border-radius:8px; border:1px solid var(--garis); width:100%; }
+  button { background:var(--navy); color:#fff; border:none; margin-top:8px; cursor:pointer; }
+  select { font:inherit; padding:8px; border-radius:8px; border:1px solid var(--garis); margin-right:6px; }
+  nav button { width:auto; margin:0 6px 0 0; background:#fff; color:var(--navy); border:1px solid var(--garis); }
+  nav button.aktif { background:var(--navy); color:#fff; }
+  footer { text-align:center; padding:20px; font-size:12px; color:var(--abu); }
+  footer a { color:var(--abu); }
+</style>
+</head>
+<body>
+<header><h1>Dashboard <span>Career MC Academy</span></h1></header>
+<main>
+  <section id="masuk" hidden>
+    <p>Masuk dengan email Founder. Link masuk dikirim ke email.</p>
+    <input id="email" type="email" placeholder="email">
+    <button id="kirim">Kirim link masuk</button>
+    <p id="pesan" class="kecil"></p>
+  </section>
+  <section id="isi" hidden>
+    <div class="baris" id="akun"></div>
+    <nav class="baris"><div>
+      <button data-tab="kalender" class="aktif">Kalender 30 hari</button>
+      <button data-tab="insight">Insight 30 hari</button>
+      <button data-tab="riset">Riset konten</button>
+      <button data-tab="ide">Ide konten</button>
+      <button id="keluar">Keluar</button>
+    </div></nav>
+    <div id="kalender"></div>
+    <div id="insight" hidden></div>
+    <div id="ide" hidden></div>
+    <div id="riset" hidden>
+      <div class="baris"><div>
+        <select id="rPlat"><option value="">Semua platform</option><option>instagram</option><option>tiktok</option><option>threads</option><option>linkedin</option></select>
+        <select id="rUrut"><option value="views">Urut: views</option><option value="likes">Urut: likes</option><option value="comments">Urut: komentar</option><option value="baru">Urut: terbaru</option></select>
+      </div></div>
+      <div id="rIsi"></div>
+    </div>
+  </section>
+</main>
+<footer>Dashboard internal Career MC Academy · <a href="privacy.html">Kebijakan Privasi</a> · <a href="terms.html">Ketentuan Layanan</a></footer>
+<script type="module">
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
+const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
+const NAMA = { instagram:"Instagram", threads:"Threads", linkedin:"LinkedIn Isan", tiktok:"TikTok" };
+const LABEL = { antre:"terjadwal", proses:"diproses", terbit:"terbit", gagal:"gagal", batal:"batal", menunggu_ok:"menunggu OK" };
+const wib = (d, o) => new Date(d).toLocaleString("id-ID", { timeZone:"Asia/Jakarta", ...o });
+
+$("kirim").onclick = async () => {
+  const { error } = await sb.auth.signInWithOtp({ email: $("email").value.trim(), options: { shouldCreateUser:false, emailRedirectTo: location.href.split("#")[0] } });
+  $("pesan").textContent = error ? "Gagal: " + error.message : "Cek email, klik link masuk.";
+};
+$("keluar").onclick = async () => { await sb.auth.signOut(); location.reload(); };
+document.querySelectorAll("nav button[data-tab]").forEach((b) => b.onclick = () => {
+  document.querySelectorAll("nav button[data-tab]").forEach((x) => x.classList.toggle("aktif", x === b));
+  for (const t of ["kalender","insight","riset","ide"]) $(t).hidden = b.dataset.tab !== t;
+  if (b.dataset.tab === "riset") muatRiset();
+  if (b.dataset.tab === "ide") muatIde();
+});
+
+async function muat() {
+  const [{ data: akun }, { data: detak }, { data: post }] = await Promise.all([
+    sb.from("akun_status").select("*"),
+    sb.from("detak").select("*"),
+    sb.from("postingan").select("id,kode,platform,jenis,jadwal,status,url,error,insight(diambil,metrik)")
+      .gte("jadwal", new Date(Date.now() - 30*864e5).toISOString())
+      .lte("jadwal", new Date(Date.now() + 30*864e5).toISOString()).order("jadwal"),
+  ]);
+  $("akun").innerHTML = ["instagram","threads","linkedin","tiktok"].map((p) => {
+    const a = (akun ?? []).find((x) => x.platform === p);
+    if (p === "tiktok") return `<div class="kartu"><h3>TikTok</h3><b>TikTok Studio</b><div class="kecil">dijadwalkan manual lewat Chrome</div></div>`;
+    if (!a) return `<div class="kartu"><h3>${NAMA[p]}</h3><b class="peringatan">belum tersambung</b></div>`;
+    const sisa = Math.floor((new Date(a.token_kedaluwarsa) - Date.now()) / 864e5);
+    return `<div class="kartu"><h3>${NAMA[p]}</h3><b>${esc(a.nama)}</b><div class="kecil ${sisa < 10 ? "peringatan" : ""}">token sisa ${sisa} hari</div></div>`;
+  }).join("") + (detak ?? []).filter((d) => d.nama === "publisher").map((d) =>
+    `<div class="kartu"><h3>Penjadwal</h3><b>${Date.now() - new Date(d.waktu) < 15*6e4 ? "aktif" : '<span class="peringatan">berhenti</span>'}</b><div class="kecil">cek terakhir ${wib(d.waktu, { hour:"2-digit", minute:"2-digit", day:"numeric", month:"short" })}</div></div>`).join("");
+
+  const nanti = (post ?? []).filter((p) => new Date(p.jadwal) >= new Date(Date.now() - 2*864e5));
+  let hari = "", html = `<table><tr><th>Jam</th><th>Kode</th><th>Akun</th><th>Jenis</th><th>Status</th><th>Tautan / catatan</th></tr>`;
+  for (const p of nanti) {
+    const h = wib(p.jadwal, { weekday:"long", day:"numeric", month:"long" });
+    if (h !== hari) { hari = h; html += `<tr class="hari"><td colspan="6">${h}</td></tr>`; }
+    html += `<tr><td>${wib(p.jadwal, { hour:"2-digit", minute:"2-digit" })}</td><td>${esc(p.kode)}</td><td class="pf">${NAMA[p.platform]}</td><td>${p.jenis}</td>
+      <td><span class="lencana ${p.status}">${LABEL[p.status]}</span></td>
+      <td>${p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">buka</a>` : `<span class="kecil">${esc(p.error)}</span>`}</td></tr>`;
+  }
+  $("kalender").innerHTML = nanti.length ? html + "</table>" : "<p>Belum ada antrean.</p>";
+
+  const kolom = ["views","reach","likes","comments","replies","shares","saved","reposts"];
+  const terbit = (post ?? []).filter((p) => p.status === "terbit");
+  $("insight").innerHTML = `<table><tr><th>Tanggal</th><th>Kode</th><th>Akun</th>${kolom.map((k) => `<th>${k}</th>`).join("")}</tr>` +
+    terbit.map((p) => {
+      const m = (p.insight ?? []).sort((a, b) => a.diambil < b.diambil ? 1 : -1)[0]?.metrik ?? {};
+      return `<tr><td>${wib(p.jadwal, { day:"numeric", month:"short" })}</td><td>${p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.kode)}</a>` : esc(p.kode)}</td><td>${NAMA[p.platform]}</td>${kolom.map((k) => `<td>${m[k] ?? (p.platform === "linkedin" ? "–" : "")}</td>`).join("")}</tr>`;
+    }).join("") + "</table><p class='kecil'>LinkedIn: insight dicatat manual (API untuk profil pribadi tidak menyediakan statistik).</p>";
+}
+
+let risetData = null;
+async function muatRiset() {
+  if (!risetData) {
+    const { data } = await sb.from("riset_konten").select("*").gte("diambil", new Date(Date.now() - 30*864e5).toISOString()).limit(500);
+    risetData = data ?? [];
+  }
+  const pl = $("rPlat").value, urut = $("rUrut").value;
+  const n = (r, k) => typeof r.metrik?.[k] === "number" ? r.metrik[k] : -1;
+  const rows = risetData.filter((r) => !pl || r.platform === pl)
+    .sort((a, b) => urut === "baru" ? (a.tanggal_post < b.tanggal_post ? 1 : -1) : n(b, urut) - n(a, urut));
+  $("rIsi").innerHTML = rows.length ? `<table><tr><th>Akun</th><th>Format</th><th>Hook / pembuka</th><th>Views</th><th>Likes</th><th>Komen</th><th>Pola</th></tr>` +
+    rows.slice(0, 100).map((r) => `<tr><td class="pf">${esc(r.akun)}<div class="kecil">${NAMA[r.platform]}</div></td><td>${esc(r.format)}</td>
+      <td><a href="${esc(r.url)}" target="_blank" rel="noopener">${esc((r.hook || "(tanpa teks)").slice(0, 140))}</a></td>
+      <td>${r.metrik?.views ?? "–"}</td><td>${r.metrik?.likes ?? "–"}</td><td>${r.metrik?.comments ?? "–"}</td><td class="kecil">${esc(r.pola)}</td></tr>`).join("") + "</table>"
+    : "<p>Belum ada contoh konten. Minta Claude: \"riset contoh konten TikTok/LinkedIn/Threads\".</p>";
+}
+let ideData = [];
+async function muatIde() {
+  const { data } = await sb.from("ide_konten").select("*").order("dibuat", { ascending:false }).order("urutan").limit(200);
+  ideData = data ?? [];
+  if (!ideData.length) { $("ide").innerHTML = "<p>Belum ada ide. Minta Claude: \"bikinin ide konten dari hasil riset\".</p>"; return; }
+  const paket = [...new Set(ideData.map((d) => d.paket))];
+  $("ide").innerHTML = paket.map((pk) => {
+    const isi = ideData.filter((d) => d.paket === pk);
+    return `<div class="kartu" style="margin-bottom:12px"><h3>${esc(pk)}</h3>
+      <div class="kecil">File Word di Drive: ${esc(isi[0].file_drive || "–")}</div>
+      <button style="width:auto" data-unduh="${esc(pk)}">Unduh paket (Word)</button>
+      <table style="margin-top:8px"><tr><th>#</th><th>Judul</th><th>Format</th><th>Angle</th><th>Hook pilihan</th><th>Status</th></tr>` +
+      isi.map((d) => `<tr><td>${d.urutan}</td><td><b>${esc(d.judul)}</b><div class="kecil">${esc(d.platform)} · ${esc(d.delivery)}</div></td><td>${esc(d.format)}</td>
+        <td>${esc(d.angle)}</td><td class="kecil">${(d.hook || []).map((h, i) => `${i + 1}. ${esc(h)}`).join("<br>")}</td><td><span class="lencana antre">${esc(d.status)}</span></td></tr>`).join("") +
+      "</table></div>";
+  }).join("");
+  document.querySelectorAll("[data-unduh]").forEach((b) => b.onclick = () => unduhPaket(b.dataset.unduh));
+}
+function unduhPaket(pk) {
+  // Markdown sederhana → HTML → .doc (dibuka Word / Google Docs).
+  const md = ideData.filter((d) => d.paket === pk).map((d) => d.isi_md || "").join("\n\n");
+  const html = esc(md).split("\n").map((l) => l.startsWith("# ") ? `<h1>${l.slice(2)}</h1>` : l.startsWith("## ") ? `<h2>${l.slice(3)}</h2>`
+    : l.trim() ? `<p>${l.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")}</p>` : "").join("");
+  const blob = new Blob([`<html><head><meta charset="utf-8"></head><body style="font-family:Arial">${html}</body></html>`], { type:"application/msword" });
+  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: `${pk}.doc` });
+  a.click(); URL.revokeObjectURL(a.href);
+}
+$("rPlat").onchange = muatRiset; $("rUrut").onchange = muatRiset;
+
+const { data: { session } } = await sb.auth.getSession();
+if (session) { $("isi").hidden = false; muat(); } else { $("masuk").hidden = false; }
+sb.auth.onAuthStateChange((_e, s) => { if (s && $("isi").hidden) { $("masuk").hidden = true; $("isi").hidden = false; muat(); } });
+</script>
+</body>
+</html>
